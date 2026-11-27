@@ -1,0 +1,7 @@
+{
+  "id": "deepseek-harness-native",
+  "name": "DeepSeek Harness",
+  "requirements": {
+    "paseo": ">=0.16.2"
+  }
+}

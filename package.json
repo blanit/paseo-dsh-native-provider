@@ -1,0 +1,28 @@
+{
+  "name": "paseo-dsh-native-provider",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Run DeepSeek Harness as a native Paseo provider",
+  "files": [
+    "paseo-plugin.json",
+    "OVERVIEW.md",
+    "index.server.ts",
+    "server/",
+    "icon.svg"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.17.4",
+    "@getpaseo/protocol": "0.17.4",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.6"
+  }
+}
