@@ -1,3 +1,6 @@
+// ACP fallback. index.server.ts registers the native bridge provider from
+// ./bridge/provider.ts; this module stays available until the bridge path has
+// passed real integration and is deliberately not deleted in this pass.
 import { runAcpProvider } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 import { createDshConnector } from "./acp-connector.js";

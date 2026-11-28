@@ -1,4 +1,5 @@
 import type { AcpToolCallSnapshot, AcpTransformer } from "@getpaseo/plugin/server/acp";
+import type { JsonValue } from "@getpaseo/protocol/agent-types";
 import type {
   ProviderCatalog,
   ProviderConfigState,
@@ -88,12 +89,137 @@ function toolOutput(snapshot: AcpToolCallSnapshot): string | undefined {
   return contentText(snapshot.content) ?? outputText(snapshot.output);
 }
 
-function detail<T extends ProviderToolCallDetail>(
-  snapshot: AcpToolCallSnapshot,
-  kind: string,
-  value: T,
-): AcpToolCallSnapshot {
-  return { ...snapshot, kind, detail: value };
+/** A Paseo tool card plus the ACP kind that selects its default row. */
+export interface DshToolCallMapping {
+  kind: string;
+  detail: ProviderToolCallDetail;
+}
+
+/**
+ * Maps a DSH tool name and its snake_case input to a Paseo standard tool card.
+ * Shared by the ACP transformer and the native bridge timeline mapper.
+ */
+export function mapDshToolCall(
+  nameValue: string,
+  inputValue: JsonValue,
+  output: string | undefined,
+): DshToolCallMapping | undefined {
+  const name = nameValue.trim().toLowerCase();
+
+  if (SHELL_TOOL_NAMES.has(name)) {
+    const input = shellInputSchema.safeParse(inputValue);
+    if (!input.success) return undefined;
+    return {
+      kind: "execute",
+      detail: {
+        type: "shell",
+        command: input.data.command,
+        cwd: input.data.workdir,
+        output,
+      },
+    };
+  }
+
+  if (name === "read") {
+    const input = readInputSchema.safeParse(inputValue);
+    if (!input.success) return undefined;
+    return {
+      kind: "read",
+      detail: {
+        type: "read",
+        filePath: input.data.file_path,
+        offset: input.data.offset,
+        limit: input.data.limit,
+        content: output,
+      },
+    };
+  }
+
+  if (name === "write") {
+    const input = writeInputSchema.safeParse(inputValue);
+    if (!input.success) return undefined;
+    return {
+      kind: "edit",
+      detail: {
+        type: "write",
+        filePath: input.data.file_path,
+        content: input.data.content,
+      },
+    };
+  }
+
+  if (name === "edit") {
+    const input = editInputSchema.safeParse(inputValue);
+    if (!input.success) return undefined;
+    return {
+      kind: "edit",
+      detail: {
+        type: "edit",
+        filePath: input.data.file_path,
+        oldString: input.data.old_string,
+        newString: input.data.new_string,
+      },
+    };
+  }
+
+  if (name === "grep") {
+    const input = grepInputSchema.safeParse(inputValue);
+    if (!input.success) return undefined;
+    return {
+      kind: "search",
+      detail: {
+        type: "search",
+        query: input.data.pattern,
+        toolName: "grep",
+        content: output,
+        mode: "content",
+      },
+    };
+  }
+
+  if (name === "glob") {
+    const input = globInputSchema.safeParse(inputValue);
+    if (!input.success) return undefined;
+    return {
+      kind: "search",
+      detail: {
+        type: "search",
+        query: input.data.pattern,
+        toolName: "glob",
+        content: output,
+        mode: "files_with_matches",
+      },
+    };
+  }
+
+  if (name === "web_search") {
+    const input = webSearchInputSchema.safeParse(inputValue);
+    if (!input.success) return undefined;
+    return {
+      kind: "search",
+      detail: {
+        type: "search",
+        query: input.data.query,
+        toolName: "web_search",
+        content: output,
+      },
+    };
+  }
+
+  if (name === "fetch" || name === "web_fetch") {
+    const input = fetchInputSchema.safeParse(inputValue);
+    if (!input.success) return undefined;
+    return {
+      kind: "fetch",
+      detail: {
+        type: "fetch",
+        url: input.data.url,
+        result: output,
+      },
+    };
+  }
+
+  return undefined;
 }
 
 function nonEmptyThinkingOptions(
@@ -148,97 +274,8 @@ export const dshToolCallTransformer: AcpTransformer = {
   },
 
   toolCall(snapshot) {
-    const name = toolName(snapshot);
-
-    if (SHELL_TOOL_NAMES.has(name)) {
-      const input = shellInputSchema.safeParse(snapshot.input);
-      if (!input.success) return snapshot;
-      return detail(snapshot, "execute", {
-        type: "shell",
-        command: input.data.command,
-        cwd: input.data.workdir,
-        output: toolOutput(snapshot),
-      });
-    }
-
-    if (name === "read") {
-      const input = readInputSchema.safeParse(snapshot.input);
-      if (!input.success) return snapshot;
-      return detail(snapshot, "read", {
-        type: "read",
-        filePath: input.data.file_path,
-        offset: input.data.offset,
-        limit: input.data.limit,
-        content: toolOutput(snapshot),
-      });
-    }
-
-    if (name === "write") {
-      const input = writeInputSchema.safeParse(snapshot.input);
-      if (!input.success) return snapshot;
-      return detail(snapshot, "edit", {
-        type: "write",
-        filePath: input.data.file_path,
-        content: input.data.content,
-      });
-    }
-
-    if (name === "edit") {
-      const input = editInputSchema.safeParse(snapshot.input);
-      if (!input.success) return snapshot;
-      return detail(snapshot, "edit", {
-        type: "edit",
-        filePath: input.data.file_path,
-        oldString: input.data.old_string,
-        newString: input.data.new_string,
-      });
-    }
-
-    if (name === "grep") {
-      const input = grepInputSchema.safeParse(snapshot.input);
-      if (!input.success) return snapshot;
-      return detail(snapshot, "search", {
-        type: "search",
-        query: input.data.pattern,
-        toolName: "grep",
-        content: toolOutput(snapshot),
-        mode: "content",
-      });
-    }
-
-    if (name === "glob") {
-      const input = globInputSchema.safeParse(snapshot.input);
-      if (!input.success) return snapshot;
-      return detail(snapshot, "search", {
-        type: "search",
-        query: input.data.pattern,
-        toolName: "glob",
-        content: toolOutput(snapshot),
-        mode: "files_with_matches",
-      });
-    }
-
-    if (name === "web_search") {
-      const input = webSearchInputSchema.safeParse(snapshot.input);
-      if (!input.success) return snapshot;
-      return detail(snapshot, "search", {
-        type: "search",
-        query: input.data.query,
-        toolName: "web_search",
-        content: toolOutput(snapshot),
-      });
-    }
-
-    if (name === "fetch" || name === "web_fetch") {
-      const input = fetchInputSchema.safeParse(snapshot.input);
-      if (!input.success) return snapshot;
-      return detail(snapshot, "fetch", {
-        type: "fetch",
-        url: input.data.url,
-        result: toolOutput(snapshot),
-      });
-    }
-
-    return snapshot;
+    const mapped = mapDshToolCall(toolName(snapshot), snapshot.input, toolOutput(snapshot));
+    if (!mapped) return snapshot;
+    return { ...snapshot, kind: mapped.kind, detail: mapped.detail };
   },
 };
