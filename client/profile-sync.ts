@@ -34,7 +34,7 @@ export function ProfileSyncSettings() {
   const [sourceProfile, setSourceProfile] = useState("desktop");
   const [inspection, setInspection] = useState<Inspection | null>(null);
   const [syncSettings, setSyncSettings] = useState(true);
-  const [files, setFiles] = useState<SyncFile[]>([]);
+  const [files, setFiles] = useState<SyncFile[]>([...SYNC_FILES]);
   const [addBundles, setAddBundles] = useState<string[]>([]);
   const [removeBundles, setRemoveBundles] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -60,10 +60,13 @@ export function ProfileSyncSettings() {
   async function runApply(): Promise<void> {
     setBusy(true);
     try {
+      const availableFiles = files.filter(
+        (name) => inspection?.files.find((file) => file.name === name)?.sourceExists,
+      );
       const result = await apply({
         sourceProfile,
-        syncSettings,
-        files,
+        syncSettings: syncSettings && Boolean(inspection?.settingsExists),
+        files: availableFiles,
         addBundles,
         removeBundles,
       });
