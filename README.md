@@ -62,4 +62,9 @@ current Node executable; no DSH install or Paseo reload is needed.
 
 Integration: install the bridge profile in the isolated home, then run
 `paseo plugin install <this-directory>`, reload, and prompt.
+
+Profile sync: from `the bridge repository`, run
+`npm run sync-profile -- --help`. It can copy `settings.yaml` and home files into the
+isolated home and add/remove selected bundles from another profile; it is a dry run unless
+`--apply` is passed.
 Pending verification: `TODO.md`.
