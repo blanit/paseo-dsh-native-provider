@@ -1,5 +1,8 @@
 # dsh-paseo-bridge
 
+This package is the `bridge/` part of the DSH Paseo monorepo; the Paseo provider is at
+the repository root.
+
 DSH-side bridge for the Paseo native integration: a Cordis plugin plus the `paseo-bridge`
 profile bundle. Paseo spawns one `dsh --profile paseo-bridge` child per agent session, and
 that child serves protocol v1 over stdio JSON-RPC. stdout is protocol only; logs go to stderr.

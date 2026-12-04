@@ -7,6 +7,10 @@ MCP servers, sandbox policy, and session storage stay in DSH.
 
 Requires Paseo 0.17.4+ and a DSH build that provides `paseo-bridge`.
 
+This repository is the monorepo for the Paseo provider and its DSH-side bridge. The
+provider package lives at the repository root; the bridge package lives in
+[`bridge/`](bridge/README.md).
+
 ## Entry Points
 
 - `index.server.ts`: registers `deepseek-harness-native` with the direct provider and its
@@ -15,6 +19,7 @@ Requires Paseo 0.17.4+ and a DSH build that provides `paseo-bridge`.
 - `server/bridge/client.ts`: child lifecycle, NDJSON framing, request correlation,
   timeouts, stderr diagnostics, and child-exit cleanup.
 - `server/bridge/mapper.ts` / `protocol.ts`: event mapping and wire types.
+- `bridge/`: DSH-side Cordis plugin and `paseo-bridge` profile bundle.
 - `test/mock-bridge.mjs`: protocol v1 mock used by the unit tests.
 
 ## DSH home
@@ -60,8 +65,17 @@ credential files, and session logs can contain whatever the agent reads or write
 `npm run typecheck` and `npm test`. Tests spawn `test/mock-bridge.mjs` with the
 current Node executable; no DSH install or Paseo reload is needed.
 
-Integration: install the bridge profile in the isolated home, then run
-`paseo plugin install <this-directory>`, reload, and prompt.
+Integration: install the bridge package into the DSH home, then install this repository
+root as the Paseo plugin, reload, and prompt.
+
+Bridge setup:
+
+```sh
+cd bridge
+npm install
+npm run build
+npm run install-profile -- --dsh-home ~/.dsh
+```
 
 Profile sync: use **Settings → Plugins → DeepSeek Harness → cog** or the sidebar
 **DSH sync** item, or from the bridge repository run `npm run sync-profile -- --help`.
