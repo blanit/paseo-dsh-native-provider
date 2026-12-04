@@ -68,4 +68,4 @@ Profile sync: use **Settings → Plugins → DeepSeek Harness → cog** or the s
 The UI compares the isolated home with the selected profile and shows only meaningful
 differences: changed `settings.yaml` / home files, source-only bundles, and bridge-only
 bundles. The CLI exposes the same copy operations.
-Pending verification: `TODO.md`.
+Verification notes: `TODO.md`.

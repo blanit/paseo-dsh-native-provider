@@ -1,4 +1,4 @@
-# Verification TODOs
+# Verification notes
 
 Verification notes for the DSH native bridge. The paired bridge is the
 `dsh-paseo-bridge` repository.
