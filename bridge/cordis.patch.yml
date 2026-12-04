@@ -25,3 +25,9 @@
 # A short-lived per-session child has nothing to hot-reload.
 - id: hmr
   disabled: true
+
+# Experimental per-call Auto review. Paseo exposes the resulting `auto` preset
+# as the fourth mode; DSH keeps it opt-in through this explicit bridge row.
+- insert:
+    - id: auto-review
+      name: '@deepseek-ai/dsh-experimental-auto-review'

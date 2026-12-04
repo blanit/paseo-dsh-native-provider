@@ -45,7 +45,7 @@ Both smoke tests use an isolated `DSH_HOME` under the temp directory and never t
   boot then lists the imported models, and later boots list them immediately. Restoring
   `settings.yaml` causes the next boot to rename it again.
 - `session/list` returns no `title`/`description` and ignores `query`: no durable title is composed here.
-- Modes map to DSH permission presets only; plan mode and agent presets are not exposed.
+- Modes map to DSH permission presets only; the bridge patch enables the experimental `auto` review preset alongside the three base modes. Plan mode and agent presets are not exposed.
 - `providerOptions` is accepted and reported but has no native consumer.
 - `toolPolicy.preapproved` answers only the bridge's approval question; a `never` policy still rejects first.
 - Child DSH subagents are not forwarded as Paseo sessions; the parent only shows the tool card and child id. Deferred by decision; no forwarding work is scheduled.

@@ -130,7 +130,11 @@ test('modes come from the native permission presets', () => {
   assert.deepEqual(readModes(ctx), [
     { id: 'workspace-write', label: 'Workspace write' },
     { id: 'danger-full-access', label: 'Full access', description: 'no prompts', isUnattended: true },
-    { id: 'auto', label: 'Auto' },
+    {
+      id: 'auto',
+      label: 'Auto review',
+      description: 'Experimental: a model reviews each tool call before it runs.',
+    },
   ]);
   assert.equal(resolveModeRequest(ctx, 'workspace-write'), 'workspace-write');
   assert.throws(() => resolveModeRequest(ctx, 'nope'), /unknown mode/);

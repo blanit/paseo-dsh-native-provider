@@ -90,10 +90,15 @@ export function readModes(ctx: Context): ModeOption[] {
     } catch {
       unattended = false;
     }
+    const auto = option.value === 'auto';
     return {
       id: option.value,
-      label: option.name,
-      ...(option.description === undefined ? {} : { description: option.description }),
+      label: auto ? 'Auto review' : option.name,
+      ...(auto
+        ? { description: 'Experimental: a model reviews each tool call before it runs.' }
+        : option.description === undefined
+          ? {}
+          : { description: option.description }),
       ...(unattended ? { isUnattended: true } : {}),
     };
   });
