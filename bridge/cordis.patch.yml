@@ -1,0 +1,27 @@
+# The Paseo bridge application over dsh-base. stdout belongs exclusively to
+# newline-delimited JSON-RPC; every diagnostic must go to stderr.
+
+- id: system-prompt
+  config:
+    personaPrefix: >-
+      You are a coding agent powered by the {{model}} model.
+
+# A per-agent bridge child never rewrites titles itself; the host owns the title.
+- id: session-title-llm
+  disabled: true
+
+- insert:
+    - id: paseo-bridge
+      name: dsh-paseo-bridge
+      config:
+        defaultModel: !!js process.env.DSH_PASEO_DEFAULT_MODEL ?? 'deepseek-official/deepseek-v4-flash'
+        defaultMode: !!js process.env.DSH_PASEO_DEFAULT_MODE ?? 'workspace-write'
+
+# The model-facing question tool: the bridge forwards its requests to the client.
+- insert:
+    - id: tool-ask-user
+      name: '@deepseek-ai/dsh-tool-ask-user'
+
+# A short-lived per-session child has nothing to hot-reload.
+- id: hmr
+  disabled: true
