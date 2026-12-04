@@ -27,6 +27,27 @@ agent's native command list; commands refresh config after they run. Capabilitie
 `session.resume.context`, plus `system-prompt`, `permission`, `question`, `commands`, `image-input`,
 `modes`, `persistence` when the owning service is mounted.
 
+## Sync from another profile
+
+The bridge home is isolated from the source DSH home, so settings and credentials do not
+follow later source edits automatically. Use the dry-run-first sync entry:
+
+```sh
+# Copy settings.yaml and credentials for the next bridge boot.
+npm run sync-profile -- --settings --file .env --file .credentials.yaml
+
+# Add a headless-compatible bundle from the desktop profile.
+npm run sync-profile -- --bundle dsh-notify-me
+
+# Apply the printed plan.
+npm run sync-profile -- --settings --file .env --file .credentials.yaml --apply
+```
+
+`settings.yaml` is copied into the isolated home; the next profile boot imports it through
+DSH's normal settings migration. `--bundle` adds the bundle to the target profile manifest
+and links its package from the source profile. UI-only bundles may not boot in the headless
+bridge; select plugins deliberately. Auto review is already enabled by the bridge patch.
+
 ## Verification
 ```sh
 npm run typecheck            # tsc --noEmit

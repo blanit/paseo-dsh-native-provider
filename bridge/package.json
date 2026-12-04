@@ -35,7 +35,8 @@
     "test": "npm run build && node --test test/*.test.ts",
     "install-profile": "node scripts/install-profile.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "smoke:turn": "node scripts/smoke-turn.mjs"
+    "smoke:turn": "node scripts/smoke-turn.mjs",
+    "sync-profile": "node scripts/sync-profile.mjs"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.1.0",
