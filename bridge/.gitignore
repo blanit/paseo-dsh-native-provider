@@ -1,0 +1,10 @@
+node_modules/
+lib/
+*.log
+# Local DSH state that must never be published
+.env
+.env.*
+!.env.example
+.credentials.yaml
+settings.yaml
+*.imported
