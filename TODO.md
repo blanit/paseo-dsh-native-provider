@@ -1,16 +1,16 @@
 # Verification TODOs
 
-Pending checks for the DSH native bridge. Paired bridge repo:
-`the bridge repository`.
+Verification notes for the DSH native bridge. The paired bridge is the
+`dsh-paseo-bridge` repository.
 
 ## Environment blockers
 
-- [x] **D: workspace-write ACL: accepted, never repair.** ACLs must not be modified.
-  `pwsh` and write tools stay unavailable under `workspace-write` on
-  `some Windows workspaces`; use `read-only` or `danger-full-access` for tests. Do not run
-  DSH's `diagnose-windows-sandbox-acl` repair.
+- [x] **Windows workspace-write ACL: accepted, never repair.** ACLs must not be modified.
+  `pwsh` and write tools stay unavailable under `workspace-write` on some Windows
+  workspaces; use `read-only` or `danger-full-access` for tests. Do not run DSH's
+  `diagnose-windows-sandbox-acl` repair.
 - [x] **DSH settings import: verified in an isolated home.** First boot renames
-  `settings.yaml` to `settings.yaml.imported` (same SHA-256, 2973 bytes) and writes the
+  `settings.yaml` to `settings.yaml.imported` (contents unchanged) and writes the
   imported values into `profiles/paseo-bridge/cordis.patch.yml`. Restoring `settings.yaml`
   and booting again renames it again. Do not leave a settings file at that path in a home
   used to boot this profile unless the rename is acceptable.
@@ -39,8 +39,8 @@ The bridge smoke tests cover these against a mock model; verify them through Pas
 
 - **Subagent forwarding:** not implemented now. The bridge does not forward DSH child sessions;
   Paseo shows only the parent's `subagent` tool card and child id. Do not schedule this work.
-- **D: workspace-write ACL:** do not modify ACLs. Treat `workspace-write` on D: as unsupported
-  and use `read-only` or `danger-full-access`.
+- **Windows workspace-write ACL:** do not modify ACLs. Treat `workspace-write` on affected
+  Windows workspaces as unsupported and use `read-only` or `danger-full-access`.
 
 ## Known gaps to decide
 
@@ -68,20 +68,20 @@ The bridge smoke tests cover these against a mock model; verify them through Pas
   cancel with no leftover child, archive with no leftover `dsh --profile paseo-bridge`.
 - Real Paseo commands: `/permission` shows/sets mode and Paseo mode follows, `/plan` on/off,
   `/goal` view/set, `/compact` completes with a compaction row.
-- Real Paseo images: initial and follow-up PNG prompts on `the configured test route`
+- Real Paseo images: initial and follow-up PNG prompts on the configured test route
   returned the exact synthetic text (`IMAGE-TEST-42`, `FOLLOWUP-99`).
 - Real Paseo auto review: the bridge profile exposed `auto` as "Auto review"; selecting it
   and running a read tool completed under the reviewer, then the agent returned to read-only.
 - Real Paseo plan review: `exit_plan_mode` rendered a question card; Approve exited plan
   mode and executed, Keep planning returned feedback, dismiss cancelled. Test file edit reverted.
-- Real Paseo subagents: the `subagent` tool ran and returned child id `08e6dcd5-...`, but Paseo
-  listed no child session; only the tool card was visible. Deferred by decision.
-- Manual timeline test: `replay retest` retained user prompts, the read tool card, and
+- Real Paseo subagents: the `subagent` tool ran and returned a child id, but Paseo listed
+  no child session; only the tool card was visible. Deferred by decision.
+- Manual timeline test: a new agent retained user prompts, the read tool card, and
   assistant replies after Reload agent. An earlier agent whose timeline had already been
   cleared could not be repaired by replay; new sessions hydrate correctly.
 - Isolated DSH homes: first-boot settings import preserved the settings SHA-256 and wrote the
   profile patch; first-boot catalog was empty until the import settled, second boot listed
-  8 models immediately. Test homes were temporary copies; the real `~/.dsh/settings.yaml`
+  eight models immediately. Test homes were temporary copies; the real `~/.dsh/settings.yaml`
   was not modified.
 - Isolated bridge home: `~/.dsh-paseo-bridge` created; `profiles`, `sessions`, `attachments`,
   and `storages` linked to `~/.dsh`; credentials copied; no `settings.yaml`. New agent returned
