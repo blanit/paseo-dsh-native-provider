@@ -7,6 +7,7 @@ declare module "react" {
   export type ForwardRefExoticComponent<P> = (props: P) => any;
   export type RefAttributes<T> = any;
   export type Ref<T> = any;
+  export const Fragment: any;
   export function createElement(type: any, props?: any, ...children: any[]): any;
   export function useState<T>(initial: T | (() => T)): [T, (value: T | ((previous: T) => T)) => void];
   export function useEffect(effect: () => void | (() => void), deps?: readonly unknown[]): void;

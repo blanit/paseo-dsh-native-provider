@@ -6,6 +6,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
@@ -46,6 +47,14 @@ function bundleNames(pkg: Record<string, any>): string[] {
   return Array.isArray(pkg.dsh?.profile?.bundles) ? [...pkg.dsh.profile.bundles] : [];
 }
 
+function digest(path: string): string {
+  return createHash("sha256").update(readFileSync(path)).digest("hex");
+}
+
+function differs(source: string, target: string): boolean {
+  return !existsSync(target) || digest(source) !== digest(target);
+}
+
 function inspectPaths(locations: ProfilePaths): RpcOutput<typeof inspectProfileSync> {
   const sourcePackagePath = join(profileDir(locations.sourceHome, locations.sourceProfile), "package.json");
   const targetPackagePath = join(profileDir(locations.targetHome, locations.targetProfile), "package.json");
@@ -53,16 +62,26 @@ function inspectPaths(locations: ProfilePaths): RpcOutput<typeof inspectProfileS
   if (!existsSync(targetPackagePath)) throw new Error(`target profile not found: ${targetPackagePath}`);
   const sourcePackage = readPackage(sourcePackagePath);
   const targetPackage = readPackage(targetPackagePath);
+  const sourceSettings = join(locations.sourceHome, "settings.yaml");
+  const targetSettings = join(locations.targetHome, "settings.yaml");
+  const settingsExists = existsSync(sourceSettings);
   return {
     ...locations,
     sourceBundles: bundleNames(sourcePackage),
     targetBundles: bundleNames(targetPackage),
-    files: SYNC_FILES.map((name) => ({
-      name,
-      sourceExists: existsSync(join(locations.sourceHome, name)),
-      targetExists: existsSync(join(locations.targetHome, name)),
-    })),
-    settingsExists: existsSync(join(locations.sourceHome, "settings.yaml")),
+    files: SYNC_FILES.map((name) => {
+      const sourcePath = join(locations.sourceHome, name);
+      const targetPath = join(locations.targetHome, name);
+      const sourceExists = existsSync(sourcePath);
+      return {
+        name,
+        sourceExists,
+        targetExists: existsSync(targetPath),
+        differs: sourceExists && differs(sourcePath, targetPath),
+      };
+    }),
+    settingsExists,
+    settingsDiffers: settingsExists && differs(sourceSettings, targetSettings),
   };
 }
 

@@ -47,6 +47,8 @@ describe("profile sync RPC", () => {
     expect(inspected.sourceBundles).toContain("dsh-notify-me");
     expect(inspected.targetBundles).not.toContain("dsh-notify-me");
     expect(inspected.files.find((file) => file.name === ".env")?.sourceExists).toBe(true);
+    expect(inspected.files.find((file) => file.name === ".env")?.differs).toBe(true);
+    expect(inspected.settingsDiffers).toBe(true);
 
     const result = applyProfileSyncHandler({
       sourceProfile: "desktop",

@@ -1,4 +1,4 @@
-import { createElement, useEffect, useState } from "react";
+import { Fragment, createElement, useEffect, useState } from "react";
 import type { RpcOutput } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
 import {
@@ -26,28 +26,32 @@ const ALWAYS_INSTALLED = new Set([
 
 type Inspection = RpcOutput<typeof inspectProfileSync>;
 
-/** Settings and source-profile selection for the isolated bridge home. */
+function plural(count: number, singular: string): string {
+  return `${count} ${singular}${count === 1 ? "" : "s"}`;
+}
+
+/** Shows only differences from another profile and syncs them into the isolated home. */
 export function ProfileSyncSettings() {
   const inspect = useRpc(inspectProfileSync);
   const apply = useRpc(applyProfileSync);
   const toast = useToast();
   const [sourceProfile, setSourceProfile] = useState("desktop");
   const [inspection, setInspection] = useState<Inspection | null>(null);
-  const [syncSettings, setSyncSettings] = useState(true);
   const [files, setFiles] = useState<SyncFile[]>([...SYNC_FILES]);
   const [addBundles, setAddBundles] = useState<string[]>([]);
   const [removeBundles, setRemoveBundles] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
 
   async function refresh(profile = sourceProfile): Promise<void> {
     setBusy(true);
+    setError("");
     try {
       const next = await inspect({ sourceProfile: profile });
       setInspection(next);
-      setStatus(`Found ${next.sourceBundles.length} source bundles.`);
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : String(error));
+    } catch (caught) {
+      setInspection(null);
+      setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
       setBusy(false);
     }
@@ -58,15 +62,17 @@ export function ProfileSyncSettings() {
   }, []);
 
   async function runApply(): Promise<void> {
+    if (!inspection) return;
     setBusy(true);
+    setError("");
     try {
-      const availableFiles = files.filter(
-        (name) => inspection?.files.find((file) => file.name === name)?.sourceExists,
+      const selectedFiles = files.filter((name) =>
+        inspection.files.some((file) => file.name === name && file.differs),
       );
       const result = await apply({
         sourceProfile,
-        syncSettings: syncSettings && Boolean(inspection?.settingsExists),
-        files: availableFiles,
+        syncSettings: inspection.settingsDiffers,
+        files: selectedFiles,
         addBundles,
         removeBundles,
       });
@@ -76,9 +82,9 @@ export function ProfileSyncSettings() {
       setAddBundles([]);
       setRemoveBundles([]);
       await refresh();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      setStatus(message);
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : String(caught);
+      setError(message);
       toast.error(message);
     } finally {
       setBusy(false);
@@ -100,123 +106,159 @@ export function ProfileSyncSettings() {
     setList(value ? [...new Set([...list, name])] : list.filter((entry) => entry !== name));
   }
 
-  const availableBundles = (inspection?.sourceBundles ?? []).filter(
-    (name) => !inspection?.targetBundles.includes(name) && !ALWAYS_INSTALLED.has(name),
-  );
-  const removableBundles = (inspection?.targetBundles ?? []).filter(
-    (name) => !ALWAYS_INSTALLED.has(name),
-  );
-  const bundleRows =
-    availableBundles.length === 0
-      ? [h(SettingsRow, { label: "No additional source bundles" })]
-      : availableBundles.map((name) =>
-          h(SettingsSwitch, {
-            key: `add-${name}`,
-            label: name,
-            value: addBundles.includes(name),
-            onValueChange: (value: boolean) =>
-              toggleBundle(addBundles, setAddBundles, name, value),
-            disabled: busy,
-          }),
-        );
-  const removableRows =
-    removableBundles.length === 0
-      ? [h(SettingsRow, { label: "No removable bundles" })]
-      : removableBundles.map((name) =>
-          h(SettingsSwitch, {
-            key: `remove-${name}`,
-            label: name,
-            hint: "Turn off to remove from the target manifest",
-            value: !removeBundles.includes(name),
-            onValueChange: (value: boolean) =>
-              toggleBundle(removeBundles, setRemoveBundles, name, !value),
-            disabled: busy,
-          }),
-        );
+  const fileChanges = inspection?.files.filter((file) => file.differs) ?? [];
+  const addableBundles =
+    inspection?.sourceBundles.filter(
+      (name) => !inspection.targetBundles.includes(name) && !ALWAYS_INSTALLED.has(name),
+    ) ?? [];
+  const removableBundles =
+    inspection?.targetBundles.filter(
+      (name) => !inspection.sourceBundles.includes(name) && !ALWAYS_INSTALLED.has(name),
+    ) ?? [];
+  const selectedFileChanges = fileChanges.filter((file) => files.includes(file.name));
+  const hasDifferences =
+    inspection !== null &&
+    (inspection.settingsDiffers ||
+      fileChanges.length > 0 ||
+      addableBundles.length > 0 ||
+      removableBundles.length > 0);
+  const hasSelection =
+    inspection !== null &&
+    (inspection.settingsDiffers ||
+      selectedFileChanges.length > 0 ||
+      addBundles.length > 0 ||
+      removeBundles.length > 0);
+  const summary = !inspection
+    ? "Compare with another profile to see what needs updating."
+    : !hasDifferences
+      ? "All files and bundles match the source profile."
+      : [
+          inspection.settingsDiffers ? "settings.yaml" : null,
+          ...fileChanges.map((file) => file.name),
+          addableBundles.length > 0
+            ? `${plural(addableBundles.length, "optional source bundle")}`
+            : null,
+          removableBundles.length > 0
+            ? `${plural(removableBundles.length, "optional bridge bundle")}`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
 
   return h(
-    SettingsSection,
-    { title: "DSH profile sync" },
-    h(
-      SettingsCard,
-      null,
-      h(SettingsInput, {
-        label: "Source profile",
-        hint: "Profile to read bundles and files from",
-        initialValue: sourceProfile,
-        onChangeText: setSourceProfile,
-        disabled: busy,
-      }),
-      h(SettingsAction, {
-        label: "Inspect source",
-        actionLabel: "Refresh",
-        onPress: () => void refresh(),
-        disabled: busy,
-      }),
-      h(SettingsRow, {
-        label: "Isolated home",
-        hint: inspection
-          ? `${inspection.targetHome} (${inspection.targetProfile})`
-          : "Loading...",
-      }),
-      h(SettingsRow, {
-        label: "Status",
-        hint: status,
-        error: status && inspection === null ? status : undefined,
-      }),
-    ),
+    Fragment,
+    null,
     h(
       SettingsSection,
-      { title: "Home files" },
+      { title: "DSH profile sync" },
       h(
         SettingsCard,
         null,
-        h(SettingsSwitch, {
-          label: "settings.yaml",
-          hint: inspection?.settingsExists
-            ? "Copied for the next bridge boot to import"
-            : "No source settings.yaml",
-          value: syncSettings,
-          onValueChange: setSyncSettings,
-          disabled: busy || !inspection?.settingsExists,
+        h(SettingsInput, {
+          label: "Source profile",
+          hint: "Compare with this profile",
+          initialValue: sourceProfile,
+          onChangeText: (value: string) => {
+            setSourceProfile(value);
+            setInspection(null);
+            setAddBundles([]);
+            setRemoveBundles([]);
+            setError("");
+          },
+          disabled: busy,
         }),
-        ...SYNC_FILES.map((name) =>
-          h(SettingsSwitch, {
-            key: name,
-            label: name,
-            hint: inspection?.files.find((file) => file.name === name)?.sourceExists
-              ? "Copy into the isolated home"
-              : "Missing in source home",
-            value: files.includes(name),
-            onValueChange: (value: boolean) => toggleFile(name, value),
-            disabled: busy || !inspection?.files.find((file) => file.name === name)?.sourceExists,
-          }),
-        ),
+        h(SettingsAction, {
+          label: "Compare",
+          actionLabel: busy ? "Comparing..." : "Refresh",
+          onPress: () => void refresh(),
+          disabled: busy,
+        }),
+        h(SettingsRow, {
+          label: "Changes from source",
+          hint: error || summary,
+          error: error || undefined,
+        }),
+        h(SettingsAction, {
+          label: "Update",
+          actionLabel: busy
+            ? "Working..."
+            : hasSelection
+              ? "Update now"
+              : hasDifferences
+                ? "Select items"
+                : "Up to date",
+          onPress: () => void runApply(),
+          disabled: busy || !hasSelection,
+        }),
       ),
     ),
-    h(
-      SettingsSection,
-      { title: "Import bundles" },
-      h(
-        SettingsCard,
-        null,
-        ...bundleRows,
-      ),
-    ),
-    h(
-      SettingsSection,
-      { title: "Installed bundles" },
-      h(
-        SettingsCard,
-        null,
-        ...removableRows,
-      ),
-    ),
-    h(SettingsAction, {
-      label: "Apply changes",
-      actionLabel: busy ? "Working..." : "Apply",
-      onPress: () => void runApply(),
-      disabled: busy || inspection === null,
-    }),
+    ...(fileChanges.length > 0
+      ? [
+          h(
+            SettingsSection,
+            { title: "Changed files" },
+            h(
+              SettingsCard,
+              null,
+              ...fileChanges.map((file) =>
+                h(SettingsSwitch, {
+                  key: file.name,
+                  label: file.name,
+                  hint: "Different from source",
+                  value: files.includes(file.name),
+                  onValueChange: (value: boolean) => toggleFile(file.name, value),
+                  disabled: busy,
+                }),
+              ),
+            ),
+          ),
+        ]
+      : []),
+    ...(addableBundles.length > 0
+      ? [
+          h(
+            SettingsSection,
+            { title: "Optional source bundles" },
+            h(
+              SettingsCard,
+              null,
+              ...addableBundles.map((name) =>
+                h(SettingsSwitch, {
+                  key: `add-${name}`,
+                  label: name,
+                  hint: "Not installed in the bridge; select to add",
+                  value: addBundles.includes(name),
+                  onValueChange: (value: boolean) =>
+                    toggleBundle(addBundles, setAddBundles, name, value),
+                  disabled: busy,
+                }),
+              ),
+            ),
+          ),
+        ]
+      : []),
+    ...(removableBundles.length > 0
+      ? [
+          h(
+            SettingsSection,
+            { title: "Optional bridge-only bundles" },
+            h(
+              SettingsCard,
+              null,
+              ...removableBundles.map((name) =>
+                h(SettingsSwitch, {
+                  key: `remove-${name}`,
+                  label: name,
+                  hint: "Not present in source; select to remove",
+                  value: removeBundles.includes(name),
+                  onValueChange: (value: boolean) =>
+                    toggleBundle(removeBundles, setRemoveBundles, name, value),
+                  disabled: busy,
+                }),
+              ),
+            ),
+          ),
+        ]
+      : []),
   );
 }

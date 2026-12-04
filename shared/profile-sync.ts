@@ -21,13 +21,15 @@ export const inspectProfileSync = defineRpc({
       files: z.array(
         z
           .object({
-            name: z.string(),
+            name: z.enum(SYNC_FILES),
             sourceExists: z.boolean(),
             targetExists: z.boolean(),
+            differs: z.boolean(),
           })
           .strict(),
       ),
       settingsExists: z.boolean(),
+      settingsDiffers: z.boolean(),
     })
     .strict(),
 });
