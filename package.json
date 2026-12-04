@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Run DeepSeek Harness as a native Paseo provider",
+  "description": "DeepSeek Harness native provider for Paseo.",
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",
@@ -13,7 +13,8 @@
     "index.client.ts",
     "client/",
     "shared/",
-    "types/"
+    "types/",
+    "assets/"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -31,5 +32,13 @@
     "@types/node": "^22.0.0",
     "typescript": "^5.9.3",
     "vitest": "^4.1.6"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/blanit/paseo-dsh-native-provider.git"
+  },
+  "homepage": "https://github.com/blanit/paseo-dsh-native-provider#readme",
+  "bugs": {
+    "url": "https://github.com/blanit/paseo-dsh-native-provider/issues"
   }
 }

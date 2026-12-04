@@ -1,6 +1,20 @@
 {
   "id": "deepseek-harness-native",
-  "name": "DeepSeek Harness",
+  "name": "paseo-dsh-native-provider",
+  "description": "Run DeepSeek Harness as a native Paseo provider.",
+  "icon": "assets/icon.png",
+  "media": [
+    "assets/provider-picker.png",
+    "assets/profile-sync.png"
+  ],
+  "build": [
+    [
+      "npm",
+      "ci",
+      "--omit=dev",
+      "--ignore-scripts"
+    ]
+  ],
   "requirements": {
     "paseo": ">=0.17.4"
   }
