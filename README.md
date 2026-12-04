@@ -1,74 +1,43 @@
-# Paseo DeepSeek Harness provider
+# DeepSeek Harness for Paseo
 
-Paseo server-only provider plugin for DSH's native bridge profile. Each Paseo
-agent session owns one `dsh --profile paseo-bridge` child speaking bridge
-protocol v1: JSON-RPC 2.0, one object per line over stdio. Models, credentials,
-MCP servers, sandbox policy, and session storage stay in DSH.
+Run [DeepSeek Harness](https://github.com/deepseek-ai) (DSH) as a native provider in
+[Paseo](https://github.com/getpaseo/paseo). The integration uses DSH's native bridge protocol,
+so Paseo works with DSH sessions, tools, permissions, questions, modes, and models directly.
 
-Requires Paseo 0.17.4+ and a DSH build that provides `paseo-bridge`.
+## Repository layout
 
-This repository is the monorepo for the Paseo provider and its DSH-side bridge. The
-provider package lives at the repository root; the bridge package lives in
-[`bridge/`](bridge/README.md).
+- **Root package**: Paseo provider plugin. Registers `deepseek-harness-native`, starts one DSH
+  process per agent session, and maps bridge events into Paseo timeline items.
+- **[`bridge/`](bridge/README.md)**: DSH-side Cordis plugin and `paseo-bridge` profile bundle.
+  Serves protocol v1 over stdio JSON-RPC and reuses DSH's native services.
 
-## Entry Points
+```text
+Paseo daemon
+  └─ provider (root)
+       └─ dsh --profile paseo-bridge
+            └─ bridge/ plugin
+```
 
-- `index.server.ts`: registers `deepseek-harness-native` with the direct provider and its
-  bridge-only DSH home.
-- `server/bridge/provider.ts`: `ProviderRegistration` and `ProviderConnection`.
-- `server/bridge/client.ts`: child lifecycle, NDJSON framing, request correlation,
-  timeouts, stderr diagnostics, and child-exit cleanup.
-- `server/bridge/mapper.ts` / `protocol.ts`: event mapping and wire types.
-- `bridge/`: DSH-side Cordis plugin and `paseo-bridge` profile bundle.
-- `test/mock-bridge.mjs`: protocol v1 mock used by the unit tests.
+## Features
 
-## DSH home
+- Native DSH models, reasoning levels, and permission modes.
+- Native tool cards, approvals, plan review, and user questions.
+- Session persistence, resume, and committed timeline replay.
+- Image input for image-capable DSH routes.
+- Native slash commands, including `/permission`, `/plan`, `/goal`, `/compact`, and `/feedback`.
+- Optional Auto review mode.
+- Profile sync UI for settings, credentials, and selected bundles.
 
-By default the provider boots DSH with `DSH_HOME=~/.dsh-paseo-bridge`, not the user's
-`~/.dsh`. The bridge home links `profiles`, `sessions`, `attachments`, and `storages` back
-to the source home, and copies `.env` / `.credentials.yaml`, but deliberately omits
-`settings.yaml`. This keeps DSH's settings import from renaming the user's settings file
-while preserving existing profiles and resumable sessions. Override the target with
-`DSH_PASEO_HOME`. The bridge protocol never reads or forwards these credentials; the DSH
-child reads them locally. The isolated home therefore contains a second local copy of the
-credential files, and session logs can contain whatever the agent reads or writes.
+## Requirements
 
-## Invariants & Gotchas
+- Paseo 0.17.4 or newer.
+- A DSH build that includes the `paseo-bridge` profile and the bridge package.
+- Node.js 22.18 or newer for building the bridge.
+- A model route and credentials configured in the source DSH home.
 
-- One bridge child per open session. `catalog` and `session/list` use short-lived
-  children; `session.close` and connection close terminate the session child.
-- stdout is protocol only. stderr and framing diagnostics feed `runtime_failed`.
-- The bridge publishes `session.prompt_result` at turn end. The provider publishes
-  the admission result on `session.turn started`, then drops the duplicate, and
-  synthesizes a failed result only when the bridge dies or a request fails.
-- `session.config` events during open/configure are suppressed; the request
-  response snapshot is authoritative. Later unsolicited changes are forwarded.
-- `permission.request` maps to Paseo's permission surface; `question.request` maps
-  to kind `question` and its response goes back as `question/respond`.
-- `session/list` is optional: without bridge support the provider returns `[]`.
-- Resume resends the open context (system prompt, MCP, tool policy, title, model,
-  mode, thinking option, provider options) and the bridge replays its committed timeline.
-  The replay includes a "History restored." notification because Paseo only primes provider
-  history when notifications are present; without replay, Reload agent loses visible
-  history. Archive/revert remain unsupported.
-- A fresh catalog may be empty while the profile settles; the provider retries an empty
-  catalog for up to 10 seconds.
-- Unsupported features are not advertised per session: Paseo capabilities are
-  intersected with the bridge's feature names (`image-input`, `commands`,
-  `prompt.steer`, `persistence`, `session/list`, ...).
-- A persisted bridge id may differ from Paseo's boundary id after a reopen. The
-  provider keeps the bridge id on the wire, translates event session ids, and
-  keeps the persisted id for the next resume.
+## Installation
 
-## Development
-
-`npm run typecheck` and `npm test`. Tests spawn `test/mock-bridge.mjs` with the
-current Node executable; no DSH install or Paseo reload is needed.
-
-Integration: install the bridge package into the DSH home, then install this repository
-root as the Paseo plugin, reload, and prompt.
-
-Bridge setup:
+### 1. Install the DSH bridge
 
 ```sh
 cd bridge
@@ -77,9 +46,71 @@ npm run build
 npm run install-profile -- --dsh-home ~/.dsh
 ```
 
-Profile sync: use **Settings → Plugins → DeepSeek Harness → cog** or the sidebar
-**DSH sync** item, or from the bridge repository run `npm run sync-profile -- --help`.
-The UI compares the isolated home with the selected profile and shows only meaningful
-differences: changed `settings.yaml` / home files, source-only bundles, and bridge-only
-bundles. The CLI exposes the same copy operations.
-Verification notes: `TODO.md`.
+`install-profile` creates or updates `profiles/paseo-bridge` in the DSH home. Omit
+`--dsh-home` to use `DSH_HOME` or `~/.dsh`.
+
+### 2. Install the Paseo provider
+
+From the repository root:
+
+```sh
+npm install
+paseo plugin install .
+paseo plugin reload deepseek-harness-native
+```
+
+### 3. Create an agent
+
+Create an agent in Paseo and select **DeepSeek Harness** (`deepseek-harness-native`) as the
+provider. The provider starts DSH with an isolated home by default. Use **Settings → Plugins →
+DeepSeek Harness** or the **DSH sync** screen to copy settings and credentials from another
+profile when needed.
+
+## Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DSH_HOME` | `~/.dsh` | Source DSH home used for profiles, credentials, and session storage. |
+| `DSH_PASEO_HOME` | `~/.dsh-paseo-bridge` | Isolated DSH home used by the Paseo bridge. |
+| `DSH_PASEO_DEFAULT_MODEL` | Profile default | Default model for the `paseo-bridge` profile. |
+| `DSH_PASEO_DEFAULT_MODE` | `workspace-write` | Default permission mode for the bridge profile. |
+
+The isolated home links `profiles`, `sessions`, `attachments`, and `storages` to the source
+home. It copies `.env`, `.credentials.yaml`, and `AGENTS.md`, but deliberately leaves out
+`settings.yaml` so DSH's settings import cannot rename the source file. The settings page can
+sync these files explicitly; bundle additions remain opt-in.
+
+## Security
+
+The bridge never forwards credentials through the protocol. The DSH child reads credentials
+locally from its home. The isolated home contains its own copy of credential files, and DSH
+session logs may contain whatever an agent reads or writes. Review both before sharing logs or
+committing files. `.env`, `.credentials.yaml`, and `settings.yaml` are ignored by Git.
+
+## Development
+
+```sh
+npm run typecheck
+npm test
+npm run typecheck:bridge
+npm run test:bridge
+```
+
+Bridge smoke tests:
+
+```sh
+cd bridge
+node scripts/smoke.mjs
+node scripts/smoke-turn.mjs
+```
+
+The smoke tests use a temporary DSH home and a mock model; they do not touch the user's profile.
+See [`bridge/README.md`](bridge/README.md) for the protocol surface and bridge limitations.
+
+## Known limitations
+
+- DSH child subagents are not published as Paseo sessions; only the parent tool card is shown.
+- Archive and revert are not supported by bridge protocol v1.
+- `session/list` has no durable title or description and ignores query filters.
+- Assistant text is delivered as committed messages; raw token deltas are not streamed.
+- A fresh profile's first boot imports `settings.yaml` and may briefly report an empty catalog.
