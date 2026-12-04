@@ -26,6 +26,8 @@ The bridge smoke tests cover these against a mock model; verify them through Pas
 - [x] Permission/approval card appears and allow/reject works on a real tool call.
 - [x] Steering is delivered during an active turn (`paseo send --behavior steer`).
 - [x] Native commands: `/compact`, `/permission`, `/plan`, `/goal` (plus `/feedback`).
+- [x] Auto review mode appears as the fourth Paseo mode, selects with `/permission auto` or
+  `paseo agent mode auto`, and allowed a real read-tool call under review.
 - [x] Image prompt reaches an image-capable DSH route (initial and follow-up images).
 - [x] `ask_user_question` card renders and answers in Paseo.
 - [x] Plan-review questions render and approve/reject in Paseo.
@@ -68,6 +70,8 @@ The bridge smoke tests cover these against a mock model; verify them through Pas
   `/goal` view/set, `/compact` completes with a compaction row.
 - Real Paseo images: initial and follow-up PNG prompts on `the configured test route`
   returned the exact synthetic text (`IMAGE-TEST-42`, `FOLLOWUP-99`).
+- Real Paseo auto review: the bridge profile exposed `auto` as "Auto review"; selecting it
+  and running a read tool completed under the reviewer, then the agent returned to read-only.
 - Real Paseo plan review: `exit_plan_mode` rendered a question card; Approve exited plan
   mode and executed, Keep planning returned feedback, dismiss cancelled. Test file edit reverted.
 - Real Paseo subagents: the `subagent` tool ran and returned child id `08e6dcd5-...`, but Paseo
