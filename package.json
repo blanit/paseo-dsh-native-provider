@@ -9,7 +9,11 @@
     "OVERVIEW.md",
     "index.server.ts",
     "server/",
-    "icon.svg"
+    "icon.svg",
+    "index.client.ts",
+    "client/",
+    "shared/",
+    "types/"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",

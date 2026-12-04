@@ -1,11 +1,13 @@
-import type { PaseoApi } from "@getpaseo/client";
+import { createElement } from "react";
 import type {
   PluginAgentCommandContext,
   PluginClientContext,
   PluginClientSlashCommandContribution,
+  PluginSidebarItemProps,
 } from "@getpaseo/plugin/client";
+import { SidebarRow } from "@getpaseo/plugin/client/ui";
+import { ProfileSyncSettings } from "./client/profile-sync.js";
 
-/** Provider ids this plugin serves. Kept client-side so the bundle stays server-free. */
 const DSH_PROVIDER_IDS: readonly string[] = ["deepseek-harness-native", "deepseek-harness"];
 
 function isDshProvider(provider: string | null): boolean {
@@ -13,7 +15,7 @@ function isDshProvider(provider: string | null): boolean {
 }
 
 function sendNativeCommand(
-  paseo: Pick<PaseoApi, "agents">,
+  paseo: Pick<import("@getpaseo/client").PaseoApi, "agents">,
   agentId: string,
   args: string,
   command: string,
@@ -22,12 +24,6 @@ function sendNativeCommand(
   void paseo.agents.ref(agentId).send(line);
 }
 
-/**
- * Native DSH commands as Paseo client slash commands. A client command never
- * reaches the agent, so each one re-sends the DSH line; the bridge runs the
- * command registry and the agent timeline shows the notification result.
- * Paseo's own settings own mode and thinking, so they are not duplicated here.
- */
 const nativeCommands: readonly {
   name: string;
   description: string;
@@ -78,11 +74,41 @@ function nativeCommandContribution(
   };
 }
 
+function ProfileSyncItem({ openScreen }: PluginSidebarItemProps) {
+  return createElement(SidebarRow, {
+    icon: "RefreshCw",
+    label: "DSH sync",
+    onPress: () => openScreen({ screenId: "profile-sync-view" }),
+  });
+}
+
 export default function contribute(client: PluginClientContext) {
   const removers = nativeCommands.map((entry) =>
     client.addSlashCommand(
       nativeCommandContribution(entry.command, entry.name, entry.description, entry.argumentHint),
     ),
+  );
+  removers.push(
+    client.addScreen({
+      id: "profile-sync-view",
+      title: "DSH profile sync",
+      Component: ProfileSyncSettings,
+    }),
+  );
+  removers.push(
+    client.addSettingsScreen({
+      id: "profile-sync",
+      title: "DSH profile sync",
+      icon: "RefreshCw",
+      Component: ProfileSyncSettings,
+    }),
+  );
+  removers.push(
+    client.addSidebarFooterItem({
+      id: "profile-sync",
+      title: "DSH sync",
+      Component: ProfileSyncItem,
+    }),
   );
   return () => {
     for (const remove of removers) remove();
