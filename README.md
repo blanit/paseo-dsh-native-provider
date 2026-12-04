@@ -24,7 +24,9 @@ By default the provider boots DSH with `DSH_HOME=~/.dsh-paseo-bridge`, not the u
 to the source home, and copies `.env` / `.credentials.yaml`, but deliberately omits
 `settings.yaml`. This keeps DSH's settings import from renaming the user's settings file
 while preserving existing profiles and resumable sessions. Override the target with
-`DSH_PASEO_HOME`.
+`DSH_PASEO_HOME`. The bridge protocol never reads or forwards these credentials; the DSH
+child reads them locally. The isolated home therefore contains a second local copy of the
+credential files, and session logs can contain whatever the agent reads or writes.
 
 ## Invariants & Gotchas
 
