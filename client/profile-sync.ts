@@ -1,4 +1,6 @@
 import { Fragment, createElement, useEffect, useState } from "react";
+import type { PluginScreenProps } from "@getpaseo/plugin/client";
+import { View } from "react-native";
 import type { RpcOutput } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
 import {
@@ -8,6 +10,7 @@ import {
   SettingsRow,
   SettingsSection,
   SettingsSwitch,
+  ScrollView,
   useToast,
 } from "@getpaseo/plugin/client/ui";
 import {
@@ -30,8 +33,8 @@ function plural(count: number, singular: string): string {
   return `${count} ${singular}${count === 1 ? "" : "s"}`;
 }
 
-/** Shows only differences from another profile and syncs them into the isolated home. */
-export function ProfileSyncSettings() {
+/** Body shared by the settings screen and the standalone sidebar screen. */
+function ProfileSyncContent() {
   const inspect = useRpc(inspectProfileSync);
   const apply = useRpc(applyProfileSync);
   const toast = useToast();
@@ -260,5 +263,28 @@ export function ProfileSyncSettings() {
           ),
         ]
       : []),
+  );
+}
+
+export function ProfileSyncSettings() {
+  return h(ProfileSyncContent);
+}
+
+/** Standalone screen body; Paseo owns the route chrome, not page padding. */
+export function ProfileSyncScreen({ theme, layout }: PluginScreenProps) {
+  return h(
+    View,
+    { style: { flex: 1, backgroundColor: theme.colors.surface0 } },
+    h(
+      ScrollView,
+      {
+        style: { flex: 1 },
+        contentContainerStyle: {
+          padding: layout.compact ? 16 : 24,
+          paddingBottom: 32,
+        },
+      },
+      h(ProfileSyncContent),
+    ),
   );
 }

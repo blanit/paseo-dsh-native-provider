@@ -19,6 +19,7 @@ declare module "react-native" {
   export type TextInputProps = any;
   export type ScrollViewProps = any;
   export type FlatListProps<T> = any;
+  export class View {}
   export class ScrollView {}
   export class TextInput {}
   export class FlatList<T> {}

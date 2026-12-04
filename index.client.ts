@@ -6,7 +6,7 @@ import type {
   PluginSidebarItemProps,
 } from "@getpaseo/plugin/client";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
-import { ProfileSyncSettings } from "./client/profile-sync.js";
+import { ProfileSyncScreen, ProfileSyncSettings } from "./client/profile-sync.js";
 
 const DSH_PROVIDER_IDS: readonly string[] = ["deepseek-harness-native", "deepseek-harness"];
 
@@ -92,7 +92,7 @@ export default function contribute(client: PluginClientContext) {
     client.addScreen({
       id: "profile-sync-view",
       title: "DSH profile sync",
-      Component: ProfileSyncSettings,
+      Component: ProfileSyncScreen,
     }),
   );
   removers.push(
