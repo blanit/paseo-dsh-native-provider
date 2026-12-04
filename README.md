@@ -9,13 +9,22 @@ Requires Paseo 0.17.4+ and a DSH build that provides `paseo-bridge`.
 
 ## Entry Points
 
-- `index.server.ts`: registers `deepseek-harness-native` with the direct provider.
+- `index.server.ts`: registers `deepseek-harness-native` with the direct provider and its
+  bridge-only DSH home.
 - `server/bridge/provider.ts`: `ProviderRegistration` and `ProviderConnection`.
 - `server/bridge/client.ts`: child lifecycle, NDJSON framing, request correlation,
   timeouts, stderr diagnostics, and child-exit cleanup.
 - `server/bridge/mapper.ts` / `protocol.ts`: event mapping and wire types.
 - `test/mock-bridge.mjs`: protocol v1 mock used by the unit tests.
-- `server/provider.ts`, `server/acp-connector.ts`: ACP fallback, not registered.
+
+## DSH home
+
+By default the provider boots DSH with `DSH_HOME=~/.dsh-paseo-bridge`, not the user's
+`~/.dsh`. The bridge home links `profiles`, `sessions`, `attachments`, and `storages` back
+to the source home, and copies `.env` / `.credentials.yaml`, but deliberately omits
+`settings.yaml`. This keeps DSH's settings import from renaming the user's settings file
+while preserving existing profiles and resumable sessions. Override the target with
+`DSH_PASEO_HOME`.
 
 ## Invariants & Gotchas
 
@@ -31,8 +40,12 @@ Requires Paseo 0.17.4+ and a DSH build that provides `paseo-bridge`.
   to kind `question` and its response goes back as `question/respond`.
 - `session/list` is optional: without bridge support the provider returns `[]`.
 - Resume resends the open context (system prompt, MCP, tool policy, title, model,
-  mode, thinking option, provider options); transcript replay/archive/revert are
-  unsupported.
+  mode, thinking option, provider options) and the bridge replays its committed timeline.
+  The replay includes a "History restored." notification because Paseo only primes provider
+  history when notifications are present; without replay, Reload agent loses visible
+  history. Archive/revert remain unsupported.
+- A fresh catalog may be empty while the profile settles; the provider retries an empty
+  catalog for up to 10 seconds.
 - Unsupported features are not advertised per session: Paseo capabilities are
   intersected with the bridge's feature names (`image-input`, `commands`,
   `prompt.steer`, `persistence`, `session/list`, ...).
@@ -45,6 +58,6 @@ Requires Paseo 0.17.4+ and a DSH build that provides `paseo-bridge`.
 `npm run typecheck` and `npm test`. Tests spawn `test/mock-bridge.mjs` with the
 current Node executable; no DSH install or Paseo reload is needed.
 
-Integration (later): install the bridge in an isolated `DSH_HOME`, then run
+Integration: install the bridge profile in the isolated home, then run
 `paseo plugin install <this-directory>`, reload, and prompt.
 Pending verification: `TODO.md`.

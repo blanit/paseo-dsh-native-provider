@@ -197,6 +197,30 @@ describe("DSH bridge provider", () => {
     expect(connection.capabilities).not.toContain("session.archive");
   }, 20_000);
 
+  it("retries an empty catalog while a fresh profile settles", async () => {
+    const provider = createBridgeDshProvider({
+      requestTimeoutMs: 2_000,
+      openTimeoutMs: 10_000,
+      catalogTimeoutMs: 10_000,
+      catalogRetryMs: 3_000,
+      catalogRetryIntervalMs: 100,
+      closeTimeoutMs: 2_000,
+    });
+    const connection = await provider.connect({
+      launch: {
+        ...mockLaunch(),
+        env: { ...environment(), MOCK_BRIDGE_EMPTY_CATALOG_ONCE: "1" },
+      },
+      versions: [1],
+      capabilities: [...PROVIDER_CAPABILITIES],
+    });
+    connections.push(connection);
+    const recorder = new Recorder(connection);
+    await connection.send({ type: "catalog", requestId: "catalog-retry", cwd: process.cwd() });
+    const event = await recorder.waitFor("catalog");
+    expect(event.catalog.models.map((model) => model.id)).toEqual(["mock-fast", "mock-think"]);
+  }, 20_000);
+
   it("opens a session, streams text and tool cards, and closes", async () => {
     const { connection, recorder } = await connect();
     const sessionId = nextSessionId();

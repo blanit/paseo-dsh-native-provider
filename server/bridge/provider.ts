@@ -18,8 +18,11 @@ import type {
   ProviderSessionConfig,
   ProviderSessionSummary,
 } from "@getpaseo/plugin/server/provider";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import type { JsonValue } from "@getpaseo/protocol/agent-types";
 import { dshInstallation } from "../installation.js";
+import { prepareIsolatedDshHome } from "./home.js";
 import { BridgeClient, type BridgeExitInfo } from "./client.js";
 import {
   toBridgePromptContent,
@@ -105,6 +108,8 @@ const PROVIDER_SUPPORTED_CAPABILITIES: readonly string[] = [
 
 const DEFAULT_OPEN_TIMEOUT_MS = 60_000;
 const DEFAULT_CATALOG_TIMEOUT_MS = 60_000;
+const DEFAULT_CATALOG_RETRY_MS = 10_000;
+const DEFAULT_CATALOG_RETRY_INTERVAL_MS = 250;
 const DEFAULT_CLOSE_TIMEOUT_MS = 5_000;
 
 export interface BridgeProviderOptions {
@@ -115,6 +120,11 @@ export interface BridgeProviderOptions {
   /** `initialize` plus `session/open` or `session/resume`. */
   openTimeoutMs?: number;
   catalogTimeoutMs?: number;
+  /** Retry an empty catalog while a fresh profile imports settings. Defaults to 10s. */
+  catalogRetryMs?: number;
+  catalogRetryIntervalMs?: number;
+  /** Bridge-only DSH home. `null`/unset keeps the launch environment's home. */
+  dshHome?: string | null;
   closeTimeoutMs?: number;
   /** Receives stderr and framing diagnostics. Never written to stdout. */
   onDiagnostic?: (line: string) => void;
@@ -388,6 +398,10 @@ async function startBridge(
     ...(launch?.env ?? process.env),
     ...(start.env ?? {}),
   };
+  if (state.options.dshHome) {
+    const sourceHome = env.DSH_HOME ?? join(homedir(), ".dsh");
+    env.DSH_HOME = prepareIsolatedDshHome(sourceHome, state.options.dshHome);
+  }
   return BridgeClient.start({
     command,
     args,
@@ -403,6 +417,10 @@ async function startBridge(
   });
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function discover(
   input: Extract<ProviderInput, { type: "catalog" }>,
   state: ConnectionState,
@@ -410,11 +428,20 @@ async function discover(
   const cwd = input.cwd ?? process.cwd();
   const client = await startBridge(state, { cwd });
   try {
-    const catalog = await client.request<BridgeCatalog>(
-      "catalog",
-      { cwd },
-      catalogTimeout(state),
-    );
+    const retryMs = state.options.catalogRetryMs ?? DEFAULT_CATALOG_RETRY_MS;
+    const retryIntervalMs =
+      state.options.catalogRetryIntervalMs ?? DEFAULT_CATALOG_RETRY_INTERVAL_MS;
+    const deadline = Date.now() + retryMs;
+    let catalog: BridgeCatalog;
+    while (true) {
+      catalog = await client.request<BridgeCatalog>(
+        "catalog",
+        { cwd },
+        catalogTimeout(state),
+      );
+      if (catalog.models.length > 0 || Date.now() >= deadline) break;
+      await sleep(retryIntervalMs);
+    }
     state.emit({ type: "catalog", requestId: input.requestId, catalog: toProviderCatalog(catalog) });
   } finally {
     await client.close().catch(() => undefined);

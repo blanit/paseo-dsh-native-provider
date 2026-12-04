@@ -50,6 +50,7 @@ const THINKING = [
 const sessions = new Map();
 /** @type {Map<string, any>} */
 const persisted = new Map();
+let catalogCalls = 0;
 
 function loadPersisted() {
   if (!STATE_FILE) return;
@@ -353,16 +354,24 @@ async function handleRequest(id, method, params) {
         capabilities: CAPABILITIES,
       });
       return;
-    case "catalog":
+    case "catalog": {
+      catalogCalls += 1;
+      const emptyOnce =
+        process.env.MOCK_BRIDGE_EMPTY_CATALOG_ONCE === "1" && catalogCalls === 1;
       respond(id, {
-        models: MODELS,
+        models: emptyOnce ? [] : MODELS,
         modes: MODES,
-        thinkingOptions: THINKING,
-        defaultModel: "mock-fast",
-        defaultMode: "default",
-        defaultThinkingOption: "low",
+        thinkingOptions: emptyOnce ? [] : THINKING,
+        ...(emptyOnce
+          ? {}
+          : {
+              defaultModel: "mock-fast",
+              defaultMode: "default",
+              defaultThinkingOption: "low",
+            }),
       });
       return;
+    }
     case "session/open": {
       const session = openSession(params.sessionId, params, undefined);
       event(params.sessionId, {
