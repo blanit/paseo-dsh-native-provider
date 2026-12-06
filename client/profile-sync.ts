@@ -19,6 +19,7 @@ import {
   SYNC_FILES,
   type SyncFile,
 } from "../shared/profile-sync.js";
+import { dshRuntimeInspect } from "../shared/dsh-runtime.js";
 
 const h = createElement as (type: any, props?: any, ...children: any[]) => any;
 const ALWAYS_INSTALLED = new Set([
@@ -28,6 +29,7 @@ const ALWAYS_INSTALLED = new Set([
 ]);
 
 type Inspection = RpcOutput<typeof inspectProfileSync>;
+type DshRuntime = RpcOutput<typeof dshRuntimeInspect>;
 
 function plural(count: number, singular: string): string {
   return `${count} ${singular}${count === 1 ? "" : "s"}`;
@@ -36,10 +38,12 @@ function plural(count: number, singular: string): string {
 /** Body shared by the settings screen and the standalone sidebar screen. */
 function ProfileSyncContent() {
   const inspect = useRpc(inspectProfileSync);
+  const inspectRuntime = useRpc(dshRuntimeInspect);
   const apply = useRpc(applyProfileSync);
   const toast = useToast();
   const [sourceProfile, setSourceProfile] = useState("desktop");
   const [inspection, setInspection] = useState<Inspection | null>(null);
+  const [runtime, setRuntime] = useState<DshRuntime | null>(null);
   const [syncSettings, setSyncSettings] = useState(false);
   const [files, setFiles] = useState<SyncFile[]>([...SYNC_FILES]);
   const [addBundles, setAddBundles] = useState<string[]>([]);
@@ -51,8 +55,12 @@ function ProfileSyncContent() {
     setBusy(true);
     setError("");
     try {
-      const next = await inspect({ sourceProfile: profile });
+      const [next, nextRuntime] = await Promise.all([
+        inspect({ sourceProfile: profile }),
+        inspectRuntime({}),
+      ]);
       setInspection(next);
+      setRuntime(nextRuntime);
     } catch (caught) {
       setInspection(null);
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -195,6 +203,36 @@ function ProfileSyncContent() {
                 : "Up to date",
           onPress: () => void runApply(),
           disabled: busy || !hasSelection,
+        }),
+      ),
+    ),
+    h(
+      SettingsSection,
+      { title: "DSH runtime" },
+      h(
+        SettingsCard,
+        null,
+        h(SettingsRow, {
+          label: "Bridge command",
+          hint: runtime?.command ?? "Checking...",
+        }),
+        h(SettingsRow, {
+          label: "Bridge DSH version",
+          hint: runtime?.version ?? runtime?.error ?? "Checking...",
+          error:
+            runtime !== null && !runtime.supported
+              ? runtime.error ?? `Requires ${runtime.minimum} or newer`
+              : undefined,
+        }),
+        h(SettingsRow, {
+          label: "Required version",
+          hint: runtime ? `>= ${runtime.minimum}` : "Checking...",
+        }),
+        h(SettingsRow, {
+          label: "Source profile",
+          hint: inspection
+            ? `${inspection.sourceProfile} · profiles do not store a runtime version`
+            : "Compare a source profile to inspect its configuration.",
         }),
       ),
     ),

@@ -33,6 +33,8 @@ Paseo daemon
 - Per-session scoped MCP server declarations (`stdio` and `http`/`sse`).
 - Built-in **DSH profile sync** UI and CLI for syncing `settings.yaml`, credentials, and optional
   bundles into the isolated bridge home.
+- **DSH runtime status** in the sync settings, including the resolved command, version, and minimum
+  compatibility check.
 
 ## Requirements
 
@@ -41,6 +43,10 @@ Paseo daemon
 - **Node.js** `22.18.0` or newer.
 - At least one configured model route and credentials in your source DSH home (`~/.dsh` or
   `DSH_HOME`).
+
+`dsh` is the runtime used for headless Paseo sessions. A DSH profile stores configuration, not a
+runtime version, so keep the `dsh` on `PATH` compatible with the Desktop build that created the
+profile. The provider checks `dsh --version` before connecting and reports unsupported versions.
 
 ## Installation
 

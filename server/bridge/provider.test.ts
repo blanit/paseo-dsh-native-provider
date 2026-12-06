@@ -103,6 +103,7 @@ async function connect(options: BridgeProviderOptions = {}): Promise<{
   recorder: Recorder;
 }> {
   const provider = createBridgeDshProvider({
+    checkRuntime: false,
     requestTimeoutMs: 2_000,
     openTimeoutMs: 10_000,
     catalogTimeoutMs: 10_000,
@@ -199,6 +200,7 @@ describe("DSH bridge provider", () => {
 
   it("retries an empty catalog while a fresh profile settles", async () => {
     const provider = createBridgeDshProvider({
+      checkRuntime: false,
       requestTimeoutMs: 2_000,
       openTimeoutMs: 10_000,
       catalogTimeoutMs: 10_000,

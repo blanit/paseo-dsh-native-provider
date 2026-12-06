@@ -20,8 +20,10 @@ import type {
 } from "@getpaseo/plugin/server/provider";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { DSH_BRIDGE_COMMAND, DSH_MIN_VERSION } from "../../shared/dsh-runtime.js";
 import type { JsonValue } from "@getpaseo/protocol/agent-types";
 import { dshInstallation } from "../installation.js";
+import { probeDshRuntime } from "../dsh-runtime.js";
 import { prepareIsolatedDshHome } from "./home.js";
 import { BridgeClient, type BridgeExitInfo } from "./client.js";
 import {
@@ -51,7 +53,6 @@ import {
 } from "./protocol.js";
 
 const DSH_DOCS_URL = "https://github.com/deepseek-ai/deepseek-harness";
-export const DSH_BRIDGE_COMMAND = ["dsh", "--profile", "paseo-bridge"] as const;
 
 /**
  * Protocol v1 guarantees these capabilities. Optional ones are advertised only
@@ -123,6 +124,8 @@ export interface BridgeProviderOptions {
   /** Retry an empty catalog while a fresh profile imports settings. Defaults to 10s. */
   catalogRetryMs?: number;
   catalogRetryIntervalMs?: number;
+  /** Probe `dsh --version` before connecting. Defaults to true. */
+  checkRuntime?: boolean;
   /** Bridge-only DSH home. `null`/unset keeps the launch environment's home. */
   dshHome?: string | null;
   closeTimeoutMs?: number;
@@ -204,6 +207,19 @@ export async function createBridgeConnection(
 ): Promise<ProviderConnection> {
   if (!request.versions.includes(PROVIDER_PROTOCOL_VERSION)) {
     throw new Error(`DSH bridge provider requires provider protocol ${PROVIDER_PROTOCOL_VERSION}`);
+  }
+  if (options.checkRuntime !== false) {
+    const runtime = await probeDshRuntime({
+      command: request.launch?.command ?? DSH_BRIDGE_COMMAND[0],
+      ...(request.launch?.env === undefined ? {} : { env: request.launch.env }),
+    });
+    if (!runtime.supported) {
+      const found = runtime.version ?? "unknown";
+      throw new Error(
+        `DeepSeek Harness runtime is not supported: found ${found}, requires ${DSH_MIN_VERSION}.` +
+          (runtime.error === null ? "" : ` ${runtime.error}`),
+      );
+    }
   }
   const capabilities = negotiateProviderCapabilities(
     request.capabilities,
