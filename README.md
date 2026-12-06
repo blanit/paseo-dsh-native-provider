@@ -5,6 +5,8 @@ provider in [Paseo](https://github.com/getpaseo/paseo). This plugin connects Pas
 native stdio JSON-RPC bridge (`paseo-bridge`) instead of translating through ACP, preserving DSH's
 own sessions, models, reasoning levels, permission modes, tools, and MCP handling.
 
+![DeepSeek Harness provider, model, reasoning, and Auto review controls in Paseo](assets/provider-picker.png)
+
 ## Architecture
 
 ```text
@@ -35,6 +37,22 @@ Paseo daemon
   bundles into the isolated bridge home.
 - **DSH runtime status** in the sync settings, including the resolved command, version, and minimum
   compatibility check.
+
+### Native bridge vs. ACP
+
+| Capability | ACP (`dsh --profile acp`) | Native bridge (`paseo-bridge`) |
+| --- | --- | --- |
+| Transport | ACP relay + shims | Direct stdio JSON-RPC v1 |
+| Models & reasoning levels | ✓ (sentinel shim) | ✓ |
+| Tool cards | ✓ (kind transformer) | ✓ |
+| Permission modes (`auto` review) | ✗ | ✓ |
+| Native slash commands | ✗ | ✓ |
+| Todos & user questions | ✗ | ✓ |
+| Paseo `systemPrompt` | ✗ (ignored) | ✓ |
+| Session resume | ✓ (context only) | ✓ (context + timeline replay) |
+| Session listing (`session/list`) | ✗ | ✓ |
+| Clean catalog discovery | ✗ (creates DSH session) | ✓ |
+| Isolated home & profile sync UI | ✗ | ✓ |
 
 ## Requirements
 
