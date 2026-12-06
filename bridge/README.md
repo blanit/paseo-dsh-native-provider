@@ -12,7 +12,7 @@ to `stderr`. See [`src/protocol.ts`](src/protocol.ts) for wire types and validat
 ## Install and run
 
 ```sh
-npm install && npm run build
+npm ci --ignore-scripts && npm run build
 node scripts/install-profile.mjs --dsh-home ~/.dsh   # creates profiles/paseo-bridge only
 DSH_HOME=~/.dsh dsh --profile paseo-bridge           # serves protocol v1 on stdio
 ```

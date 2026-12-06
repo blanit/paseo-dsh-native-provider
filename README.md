@@ -48,7 +48,7 @@ Paseo daemon
 
 ```sh
 cd bridge
-npm install
+npm ci --ignore-scripts
 npm run build
 npm run install-profile -- --dsh-home ~/.dsh
 ```
@@ -62,7 +62,7 @@ refresh an existing profile.
 From the repository root:
 
 ```sh
-npm install
+npm ci --ignore-scripts
 paseo plugin install .
 paseo plugin ls
 ```

@@ -67,4 +67,28 @@ describe("profile sync RPC", () => {
     expect(readFileSync(join(target, ".env"), "utf8")).toBe("TOKEN=secret\n");
     expect(readFileSync(join(target, "settings.yaml"), "utf8")).toBe("agent-default-model: {}\n");
   });
+
+  it("leaves settings alone when syncSettings is false", () => {
+    const source = tempRoot();
+    const target = tempRoot();
+    writeProfile(source, "desktop", {
+      dsh: { profile: { bundles: ["@deepseek-ai/dsh-base"] } },
+    });
+    writeProfile(target, "paseo-bridge", {
+      dsh: { profile: { bundles: ["@deepseek-ai/dsh-base", "dsh-paseo-bridge"] } },
+    });
+    writeFileSync(join(source, "settings.yaml"), "agent-default-model: {}\n");
+    process.env.DSH_HOME = source;
+    process.env.DSH_PASEO_HOME = target;
+
+    const result = applyProfileSyncHandler({
+      sourceProfile: "desktop",
+      syncSettings: false,
+      files: [],
+      addBundles: [],
+      removeBundles: [],
+    });
+    expect(result.plan).toEqual([]);
+    expect(() => readFileSync(join(target, "settings.yaml"), "utf8")).toThrow();
+  });
 });

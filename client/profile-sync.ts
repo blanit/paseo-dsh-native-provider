@@ -40,6 +40,7 @@ function ProfileSyncContent() {
   const toast = useToast();
   const [sourceProfile, setSourceProfile] = useState("desktop");
   const [inspection, setInspection] = useState<Inspection | null>(null);
+  const [syncSettings, setSyncSettings] = useState(false);
   const [files, setFiles] = useState<SyncFile[]>([...SYNC_FILES]);
   const [addBundles, setAddBundles] = useState<string[]>([]);
   const [removeBundles, setRemoveBundles] = useState<string[]>([]);
@@ -74,7 +75,7 @@ function ProfileSyncContent() {
       );
       const result = await apply({
         sourceProfile,
-        syncSettings: inspection.settingsDiffers,
+        syncSettings,
         files: selectedFiles,
         addBundles,
         removeBundles,
@@ -82,6 +83,7 @@ function ProfileSyncContent() {
       toast.show(result.plan.length > 0 ? result.plan.join("\n") : "Nothing to sync.", {
         variant: "success",
       });
+      setSyncSettings(false);
       setAddBundles([]);
       setRemoveBundles([]);
       await refresh();
@@ -127,7 +129,7 @@ function ProfileSyncContent() {
       removableBundles.length > 0);
   const hasSelection =
     inspection !== null &&
-    (inspection.settingsDiffers ||
+    (syncSettings ||
       selectedFileChanges.length > 0 ||
       addBundles.length > 0 ||
       removeBundles.length > 0);
@@ -164,6 +166,7 @@ function ProfileSyncContent() {
           onChangeText: (value: string) => {
             setSourceProfile(value);
             setInspection(null);
+            setSyncSettings(false);
             setAddBundles([]);
             setRemoveBundles([]);
             setError("");
@@ -195,7 +198,7 @@ function ProfileSyncContent() {
         }),
       ),
     ),
-    ...(fileChanges.length > 0
+    ...(inspection?.settingsDiffers || fileChanges.length > 0
       ? [
           h(
             SettingsSection,
@@ -203,6 +206,16 @@ function ProfileSyncContent() {
             h(
               SettingsCard,
               null,
+              inspection?.settingsDiffers
+                ? h(SettingsSwitch, {
+                    key: "settings.yaml",
+                    label: "settings.yaml",
+                    hint: "Different from source; select to copy",
+                    value: syncSettings,
+                    onValueChange: setSyncSettings,
+                    disabled: busy,
+                  })
+                : null,
               ...fileChanges.map((file) =>
                 h(SettingsSwitch, {
                   key: file.name,
